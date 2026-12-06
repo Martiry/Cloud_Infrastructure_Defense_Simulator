@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, ReactNode } from 'react'
 import { ThemeProvider, CssBaseline, createTheme } from '@mui/material'
-import { Open_Sans, ABeeZee } from 'next/font/google';
+import { Inter } from 'next/font/google';
 
 
 // create a type for your props
@@ -11,13 +11,11 @@ type ThemeContextProps = {
     setDarkMode: (value: boolean) => void
 }
 
-const openSans = Open_Sans({
+const inter = Inter({
     weight: ['300', '400', '500', '600', '700'],
     subsets: ['latin'],
     display: 'swap',
 });
-
-const abeezee = ABeeZee({ weight: ['400'] })
 
 
 // create a context variable
@@ -29,15 +27,23 @@ export function ThemeContextProvider(props: { children: ReactNode }) {
 
     const theme = createTheme({
         typography: {
-            fontFamily: abeezee.style.fontFamily,
+            fontFamily: inter.style.fontFamily,
+            button: {
+                textTransform: 'none',
+                fontSize: '1.125rem',
+                fontWeight: 400,
+            },
+        },
+        shape: {
+            borderRadius: 6,
         },
         palette: {
             mode: darkMode ? "dark" : "light",
             primary: {
-                light: '#757ce8',
-                main: '#3f50b5',
-                dark: '#002884',
-                contrastText: '#fff',
+                light: '#6aaba5',
+                main: '#52938d',
+                dark: '#3d746f',
+                contrastText: '#eef2f3',
             },
             secondary: {
                 light: '#ff7961',
@@ -45,7 +51,41 @@ export function ThemeContextProvider(props: { children: ReactNode }) {
                 dark: '#ba000d',
                 contrastText: '#000',
             },
-        }
+            background: darkMode
+                ? { default: '#13161c', paper: '#1b212a' }
+                : { default: '#f3f5f7', paper: '#ffffff' },
+            text: darkMode
+                ? { primary: '#e6e8eb', secondary: '#9aa3ad' }
+                : { primary: '#1b212a', secondary: '#5b6470' },
+            divider: darkMode ? '#2a313b' : '#dde1e6',
+        },
+        components: {
+            MuiButton: {
+                defaultProps: {
+                    disableElevation: true,
+                },
+                styleOverrides: {
+                    root: {
+                        minHeight: 64,
+                    },
+                    outlined: {
+                        borderColor: darkMode ? '#8b939e' : '#9aa3ad',
+                        color: darkMode ? '#e6e8eb' : '#1b212a',
+                        '&:hover': {
+                            borderColor: darkMode ? '#c4cad1' : '#5b6470',
+                            backgroundColor: darkMode ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)',
+                        },
+                    },
+                },
+            },
+            MuiPaper: {
+                styleOverrides: {
+                    root: {
+                        backgroundImage: 'none',
+                    },
+                },
+            },
+        },
     });
 
     return (
