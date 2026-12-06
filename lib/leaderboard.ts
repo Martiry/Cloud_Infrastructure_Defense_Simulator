@@ -9,12 +9,6 @@ export type LeaderboardEntry = {
     timeSeconds: number
 }
 
-// Placeholder rows until the leaderboard table is wired up
-export const PLACEHOLDER_ENTRIES: LeaderboardEntry[] = [
-    { id: "1", name: "RAM", wave: 1, timeSeconds: 31 },
-    { id: "2", name: "JIM", wave: 3, timeSeconds: 22 * 60 + 15 },
-]
-
 export function formatTime(totalSeconds: number) {
     const minutes = Math.floor(totalSeconds / 60)
     const seconds = totalSeconds % 60

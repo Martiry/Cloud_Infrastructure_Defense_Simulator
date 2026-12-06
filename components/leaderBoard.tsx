@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Table, TableBody, TableCell, TableHead, TableRow, TableSortLabel } from "@mui/material"
 import ScreenLayout from "./screenLayout"
-import { formatTime, LEADERBOARD_SIZE, LeaderboardEntry, PLACEHOLDER_ENTRIES } from "@/lib/leaderboard"
+import { formatTime, LEADERBOARD_SIZE, LeaderboardEntry } from "@/lib/leaderboard"
 
 type SortKey = "name" | "wave" | "timeSeconds"
 type SortDirection = "asc" | "desc"
@@ -22,9 +22,16 @@ function compareEntries(a: LeaderboardEntry, b: LeaderboardEntry, key: SortKey) 
 }
 
 export default function LeaderBoard() {
-    const [entries] = useState<LeaderboardEntry[]>(PLACEHOLDER_ENTRIES)
+    const [entries, setEntries] = useState<LeaderboardEntry[]>([])
     const [sortKey, setSortKey] = useState<SortKey>("wave")
     const [direction, setDirection] = useState<SortDirection>("desc")
+
+    useEffect(() => {
+        fetch("/api/leaderboard")
+            .then(res => res.ok ? res.json() : Promise.reject(res.status))
+            .then(setEntries)
+            .catch(err => console.error("Failed to load leaderboard", err))
+    }, [])
 
     const handleSort = (key: SortKey) => {
         if (key === sortKey) {
