@@ -10,7 +10,7 @@ export type NodeTypeInfo = {
 }
 
 const NODE_COST = 7
-const NODE_HEALTH_BONUS = 5
+export const NODE_HEALTH_BONUS = 5
 
 // Every node type on the board
 export const NODE_CATALOG: Record<NodeType, NodeTypeInfo> = {
@@ -23,16 +23,12 @@ export const NODE_CATALOG: Record<NodeType, NodeTypeInfo> = {
     storage: { type: "storage", label: "Storage", color: "#7aa361", description: "Node description placeholder.", cost: NODE_COST, healthBonus: NODE_HEALTH_BONUS },
 }
 
-export const isNodeType = (value: unknown): value is NodeType =>
-    typeof value === "string" && value in NODE_CATALOG
-
 export const DEFENSE_MAX_HEALTH = 10
 export const DEFENSE_SLOTS = 2
 export const REPAIR_COST = 2
 export const RESTORE_HEALTH_AMOUNT = 5
 export const RESTORE_HEALTH_COST = 5
 
-// coverage = number of IaaS techniques MITRE ATT&CK v20.1 links the mitigation to ("mitigates" relationships)
 const MITIGATIONS: Record<string, { name: string, coverage: number }> = {
     M1037: { name: "Filter Network Traffic", coverage: 13 },
     M1030: { name: "Network Segmentation", coverage: 10 },

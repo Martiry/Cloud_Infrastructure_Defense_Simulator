@@ -2,7 +2,7 @@ import { LEADERBOARD_SIZE, NAME_LENGTH, sanitizeName } from "@/lib/leaderboard"
 import { jsonError, loadRun, readJson, runTimeSeconds, supabase } from "@/lib/server"
 import { lastCompletedWave } from "@/lib/engine"
 
-// Top runs: highest wave first, fastest time breaks ties
+// Top runs
 export async function GET() {
     const { data, error } = await supabase
         .from("leaderboard")
@@ -14,7 +14,6 @@ export async function GET() {
     return Response.json(data)
 }
 
-// Body: { name }. Wave and time come from the player's ended run, never from the browser.
 export async function POST(request: Request) {
     const run = await loadRun()
     if (!run) return jsonError("No run found", 404)
@@ -32,5 +31,5 @@ export async function POST(request: Request) {
     })
     if (error?.code === "23505") return jsonError("This run is already on the leaderboard", 409)
     if (error) throw error
-    return new Response(null, { status: 201 })
+    return Response.json({ ok: true }, { status: 201 })
 }

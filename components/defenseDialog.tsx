@@ -1,17 +1,19 @@
 'use client'
 
-import { Box, Button, Dialog, Paper, Typography } from "@mui/material"
+import { useState } from "react"
+import { Box, Button, Dialog, Link, Paper, Typography } from "@mui/material"
 import { DEFENSE_SLOTS, NODE_CATALOG, NodeType, defensesForNode } from "@/lib/catalog"
 import type { Action } from "@/lib/api"
-import type { ClientRun } from "@/lib/server"
+import type { BrowserRun } from "@/lib/server"
 import { CloseButton, Health, LabelValue } from "./ui"
+
+const LONG_DESCRIPTION = 140
 
 type DefenseDialogProps = {
     open: boolean,
-    // last selected node type, kept while closed so the content doesn't blank out mid-animation
     node: NodeType,
-    run: ClientRun,
-    // MITRE description per mitigation ID (empty until loaded)
+    run: BrowserRun,
+    // MITRE description per mitigation ID
     descriptions: Record<string, string>,
     busy: boolean,
     onAction: (action: Action) => void,
@@ -19,6 +21,7 @@ type DefenseDialogProps = {
 }
 
 export default function DefenseDialog({ open, node, run, descriptions, busy, onAction, onClose }: DefenseDialogProps) {
+    const [expanded, setExpanded] = useState<string | null>(null)
     const info = NODE_CATALOG[node]
     const placed = run.defenses.filter(d => d.node === node)
 
@@ -51,12 +54,21 @@ export default function DefenseDialog({ open, node, run, descriptions, busy, onA
                                         color: "text.secondary",
                                         fontSize: 15,
                                         display: "-webkit-box",
-                                        WebkitLineClamp: 3,
+                                        WebkitLineClamp: expanded === defense.id ? "unset" : 3,
                                         WebkitBoxOrient: "vertical",
                                         overflow: "hidden",
                                     }}>
                                     {descriptions[defense.id]}
                                 </Typography>
+                                {(descriptions[defense.id]?.length ?? 0) > LONG_DESCRIPTION && (
+                                    <Link
+                                        component="button"
+                                        underline="hover"
+                                        onClick={() => setExpanded(expanded === defense.id ? null : defense.id)}
+                                        sx={{ fontSize: 14, mt: 0.5 }}>
+                                        {expanded === defense.id ? "Show less" : "Read more..."}
+                                    </Link>
+                                )}
                             </Box>
                             {current ? <Health health={current.health} /> : (
                                 <Typography sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>{defense.cost} pts</Typography>

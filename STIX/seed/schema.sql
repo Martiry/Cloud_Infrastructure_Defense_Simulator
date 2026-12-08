@@ -2,24 +2,20 @@ drop table if exists interactions;
 drop table if exists techniques;
 drop table if exists mitigations;
 
--- One row per technique in the attack pool (text from MITRE ATT&CK)
 create table techniques (
-  technique_id text primary key,          -- 'T1190'
+  technique_id text primary key,
   name         text not null,
-  tactic       text not null,             -- comma-separated when a technique has several
+  tactic       text not null,
   description  text not null,
   url          text not null
 );
 
--- One row per mitigation in the defense catalog (text from MITRE ATT&CK)
 create table mitigations (
-  mitigation_id text primary key,         -- 'M1050'
+  mitigation_id text primary key,         
   name          text not null,
   description   text not null
 );
 
--- Engine lookup: one row per technique, target node, and linked defense.
--- Pairs come from ATT&CK "mitigates" relationships; damage values are game design.
 create table interactions (
   technique_id   text not null references techniques (technique_id),
   target_node    text not null check (target_node in

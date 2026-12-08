@@ -1,9 +1,9 @@
-import Tutorial from "@/components/tutorial";
+import GamePage from "@/components/gamePage";
 
 export default function TutorialPage() {
   return (
     <main>
-      <Tutorial />
+      <GamePage tutorial />
     </main>
   );
 }

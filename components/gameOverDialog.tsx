@@ -10,7 +10,6 @@ type GameOverDialogProps = {
     open: boolean,
     wave: number,
     timeSeconds: number,
-    // leave the page: "/leaderboard" after submitting, "/" after skipping
     onLeave: (path: string) => void
 }
 
@@ -24,10 +23,9 @@ export default function GameOverDialog({ open, wave, timeSeconds, onLeave }: Gam
         setSubmitting(true)
         setError(null)
         try {
-            await api("leaderboard", { body: { name } })
+            await api("leaderboard", "POST", { name })
             onLeave("/leaderboard")
         } catch (err) {
-            // e.g. this run is already on the leaderboard
             setError(err instanceof Error ? err.message : "Something went wrong")
             setSubmitting(false)
         }
@@ -40,7 +38,6 @@ export default function GameOverDialog({ open, wave, timeSeconds, onLeave }: Gam
             fullWidth
             slotProps={{
                 paper: { variant: "outlined", sx: { p: 4.5, gap: 2 } },
-                // start the next game over blank
                 transition: {
                     onExited: () => {
                         setName("")

@@ -3,18 +3,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Alert, Box, Button, CircularProgress, Paper, Snackbar, Typography } from "@mui/material"
+import { Box, Button, CircularProgress, Dialog, Paper, Typography } from "@mui/material"
 import { IncomingAttacks, NetworkLinks, NetworkNode } from "./board"
 import { LabelValue } from "./ui"
 import RemediateDrawer from "./remediateDrawer"
 import DefenseDialog from "./defenseDialog"
 import WaveReportDialog from "./waveReportDialog"
 import GameOverDialog from "./gameOverDialog"
+import TutorialTip, { TIPS } from "./tutorialTip"
 import { BOARD_HEIGHT, BOARD_WIDTH, NETWORK_NODES } from "@/lib/networkLayout"
 import { NodeType } from "@/lib/catalog"
-import { Action, api, ApiError } from "@/lib/api"
+import { Action, api } from "@/lib/api"
 import type { WaveReport } from "@/lib/engine"
-import type { ClientRun } from "@/lib/server"
+import type { BrowserRun } from "@/lib/server"
 
 function useBoardScale() {
     const [scale, setScale] = useState<number | null>(null)
@@ -29,41 +30,37 @@ function useBoardScale() {
     return scale
 }
 
-// Resumes the player's active run, or starts a new one if there isn't one (or the last one ended)
 async function loadOrStartRun() {
-    try {
-        const run = await api<ClientRun>("runs", { method: "GET" })
-        if (run.status === "active") return run
-    } catch (err) {
-        if (!(err instanceof ApiError && err.status === 404)) throw err
-    }
-    return api<ClientRun>("runs")
+    const run = await api<BrowserRun | null>("runs", "GET")
+    if (run?.status === "active") return run
+    return api<BrowserRun>("runs")
 }
 
-export default function GamePage() {
+// tutorial: play the one-wave tutorial run instead of the player's real game
+export default function GamePage({ tutorial = false }: { tutorial?: boolean }) {
     const scale = useBoardScale()
     const router = useRouter()
 
-    const [run, setRun] = useState<ClientRun | null>(null)
+    const [run, setRun] = useState<BrowserRun | null>(null)
     const [loadFailed, setLoadFailed] = useState(false)
     const [busy, setBusy] = useState(false)
-    const [error, setError] = useState<string | null>(null)
     const [descriptions, setDescriptions] = useState<Record<string, string>>({})
 
     const [remediateOpen, setRemediateOpen] = useState(false)
     const [defenseOpen, setDefenseOpen] = useState(false)
     const [defenseNode, setDefenseNode] = useState<NodeType>("edge")
-    // report is kept after closing so the dialog doesn't blank out mid-animation
     const [report, setReport] = useState<WaveReport | null>(null)
     const [reportOpen, setReportOpen] = useState(false)
     const [gameOverOpen, setGameOverOpen] = useState(false)
+    const [tip, setTip] = useState<string | null>(tutorial ? "welcome" : null)
+    const [seenTips, setSeenTips] = useState<string[]>([])
 
-    // Strict Mode runs effects twice in development; only create one run
     const loadStarted = useRef(false)
 
     const load = () => {
         setLoadFailed(false)
-        loadOrStartRun()
+        const request = tutorial ? api<BrowserRun>("tutorial") : loadOrStartRun()
+        request
             .then(setRun)
             .catch(err => {
                 console.error("Failed to load run", err)
@@ -75,25 +72,29 @@ export default function GamePage() {
         if (loadStarted.current) return
         loadStarted.current = true
         load()
-        api<Record<string, string>>("mitigations", { method: "GET" })
+        api<Record<string, string>>("mitigations", "GET")
             .then(setDescriptions)
             .catch(err => console.error("Failed to load defense descriptions", err))
     }, [])
 
-    // Sends one move to the server and replaces local state with the server's result
+    const showTipOnce = (key: string) => {
+        if (!tutorial || seenTips.includes(key)) return
+        setSeenTips([...seenTips, key])
+        setTip(key)
+    }
+
     const act = async (action: Action) => {
         setBusy(true)
         try {
-            const result = await api<{ run: ClientRun, report?: WaveReport }>("action", { body: action })
+            const result = await api<{ run: BrowserRun, report?: WaveReport }>("action", "POST", { ...action, tutorial })
             setRun(result.run)
             if (result.report) {
                 setReport(result.report)
                 setReportOpen(true)
+                showTipOnce("report")
             }
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Something went wrong")
-            // The run changed underneath us (e.g. another tab); resync
-            if (err instanceof ApiError && err.status === 409) load()
+            console.error("Action failed", err)
         } finally {
             setBusy(false)
         }
@@ -104,11 +105,11 @@ export default function GamePage() {
         if (run?.status === "ended") setGameOverOpen(true)
     }
 
-    // Next keeps /play mounted (hidden) after navigating away, so leaving the
-    // Game Over dialog swaps the ended run for a fresh one from the default state
     const leaveGame = (path: string) => {
         setGameOverOpen(false)
         setReport(null)
+        setTip(tutorial ? "welcome" : null)
+        setSeenTips([])
         setRun(null)
         load()
         router.push(path)
@@ -185,6 +186,7 @@ export default function GamePage() {
                         onOpenDefenses={() => {
                             setDefenseNode(node.type)
                             setDefenseOpen(true)
+                            showTipOnce("defenses")
                         }}
                     />
                 ))}
@@ -192,13 +194,25 @@ export default function GamePage() {
                 <Button
                     variant="outlined"
                     disabled={ended}
-                    onClick={() => setRemediateOpen(true)}
-                    sx={{ position: "absolute", left: 34, top: 757, width: 250, height: 62, fontSize: 18 }}>
+                    onClick={() => {
+                        setRemediateOpen(true)
+                        showTipOnce("remediate")
+                    }}
+                    sx={{
+                        position: "absolute",
+                        left: 34,
+                        top: 757,
+                        width: 250,
+                        height: 62,
+                        fontSize: 18,
+                        "&:hover": { backgroundColor: "rgba(255, 255, 255, 0.1)" },
+                    }}>
                     Remediate
                 </Button>
 
-                <Typography sx={{ position: "absolute", left: 0, right: 0, top: 772, textAlign: "center", fontSize: 28, color: "text.secondary" }}>
-                    Wave {run.wave}
+                {/* spans the full board width, so it ignores the mouse to keep the Remediate and Run buttons clickable */}
+                <Typography sx={{ position: "absolute", left: 0, right: 0, top: 772, textAlign: "center", fontSize: 28, color: "text.secondary", pointerEvents: "none" }}>
+                    {tutorial ? "Tutorial" : `Wave ${run.wave}`}
                 </Typography>
 
                 <Button
@@ -235,11 +249,18 @@ export default function GamePage() {
 
             <WaveReportDialog open={reportOpen} report={report} onClose={closeReport} />
 
-            <GameOverDialog open={gameOverOpen} wave={run.result?.wave ?? 0} timeSeconds={run.result?.timeSeconds ?? 0} onLeave={leaveGame} />
+            {tutorial ? (
+                <Dialog open={gameOverOpen} maxWidth="xs" fullWidth slotProps={{ paper: { variant: "outlined", sx: { p: 4.5, gap: 2 } } }}>
+                    <Typography variant="h5" component="h2">Tutorial Complete</Typography>
+                    <Typography sx={{ color: "text.secondary" }}>You&apos;re ready to defend the network for real.</Typography>
+                    <Button variant="contained" onClick={() => leaveGame("/play")}>Play</Button>
+                    <Button variant="outlined" onClick={() => leaveGame("/")}>Home</Button>
+                </Dialog>
+            ) : (
+                <GameOverDialog open={gameOverOpen} wave={run.result?.wave ?? 0} timeSeconds={run.result?.timeSeconds ?? 0} onLeave={leaveGame} />
+            )}
 
-            <Snackbar open={error !== null} autoHideDuration={4000} onClose={() => setError(null)} anchorOrigin={{ vertical: "bottom", horizontal: "center" }}>
-                <Alert severity="error" variant="filled" onClose={() => setError(null)}>{error}</Alert>
-            </Snackbar>
+            {tip && <TutorialTip tip={TIPS[tip]} onNext={() => setTip(TIPS[tip].next ?? null)} />}
         </Box>
     )
 }

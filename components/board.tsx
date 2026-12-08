@@ -3,10 +3,8 @@
 import { Box, ButtonBase, Paper, Typography } from "@mui/material"
 import { BOARD_HEIGHT, BOARD_WIDTH, DASHED_LINKS, NetworkNodeLayout, SOLID_LINKS } from "@/lib/networkLayout"
 import { DEFENSE_SLOTS, NODE_CATALOG } from "@/lib/catalog"
-import type { ClientDefense, ClientRun } from "@/lib/server"
+import type { BrowserDefense, BrowserRun } from "@/lib/server"
 import { Health, LabelValue } from "./ui"
-
-// Pieces drawn on the game board's fixed design canvas
 
 const points = (line: [number, number][]) => line.map(([x, y]) => `${x},${y}`).join(" ")
 
@@ -28,8 +26,7 @@ export function NetworkLinks() {
 type NetworkNodeProps = {
     node: NetworkNodeLayout,
     owned: number,
-    defenses: ClientDefense[],
-    // an incoming attack hits this node
+    defenses: BrowserDefense[],
     targeted: boolean,
     onOpenDefenses: () => void
 }
@@ -89,7 +86,7 @@ export function NetworkNode({ node, owned, defenses, targeted, onOpenDefenses }:
     )
 }
 
-export function IncomingAttacks({ run }: { run: ClientRun }) {
+export function IncomingAttacks({ run }: { run: BrowserRun }) {
     return (
         <Paper
             variant="outlined"

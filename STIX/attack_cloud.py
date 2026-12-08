@@ -1,21 +1,4 @@
 #!/usr/bin/env python3
-"""
-attack_cloud.py
-
-Pulls MITRE ATT&CK Enterprise STIX data and builds the game's lookup data:
-
-  1. Writes seed/techniques_mitigations.sql with names, tactics, descriptions and
-     URLs for the attack pool and the defense catalog (MITRE's own wording).
-  2. Checks every row in seed/interactions.sql against ATT&CK's "mitigates"
-     relationships, so no defense in the game blocks a technique MITRE doesn't
-     link it to.
-
-Uses only the Python standard library (3.8+).
-
-Usage (from the STIX folder):
-    python attack_cloud.py                 # downloads the pinned version
-    python attack_cloud.py --file x.json   # uses a local copy instead
-"""
 
 import argparse
 import json
@@ -37,8 +20,6 @@ TECHNIQUE_IDS = [
 ]
 
 # Every mitigation in the defense catalog (unique IDs; some sit on two nodes).
-# M1051 Update Software is a decoy with no interaction rows, but it still needs
-# its text for the defense popup.
 MITIGATION_IDS = [
     "M1037", "M1030", "M1031",  # Edge
     "M1050", "M1035", "M1013",  # API Gateway
@@ -54,7 +35,6 @@ SEED_DIR = HERE / "seed"
 OUTPUT_SQL = SEED_DIR / "techniques_mitigations.sql"
 INTERACTIONS_SQL = SEED_DIR / "interactions.sql"
 
-# Matches one value tuple in interactions.sql: ('T1190', 'edge', 4, 'M1037', 2)
 ROW_PATTERN = re.compile(
     r"\(\s*'(T[\d.]+)'\s*,\s*'(\w+)'\s*,\s*\d+\s*,\s*'(M\d+)'\s*,\s*\d+\s*\)"
 )
@@ -111,7 +91,6 @@ def main():
             by_attack_id[attack_id] = obj
             stix_to_attack[obj["id"]] = attack_id
 
-    # Tactic shortname ("defense-impairment") -> display name ("Defense Impairment")
     tactic_names = {
         obj["x_mitre_shortname"]: obj["name"]
         for obj in objects

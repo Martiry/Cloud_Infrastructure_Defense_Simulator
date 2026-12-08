@@ -1,6 +1,5 @@
 import { NodeType } from "./catalog"
 
-// Board is laid out on a fixed design canvas
 export const BOARD_WIDTH = 1650
 export const BOARD_HEIGHT = 862
 
@@ -23,7 +22,6 @@ export const NETWORK_NODES: NetworkNodeLayout[] = [
     { id: "storage", type: "storage", x: 1212, y: 583, width: 318, height: 108 },
 ]
 
-// Connector [x, y] points on the design canvas
 // Solid = traffic path between services, dashed = log forwarding into Logging
 export const SOLID_LINKS: [number, number][][] = [
     [[352, 494], [422, 494]],                             // Edge -> API Gateway

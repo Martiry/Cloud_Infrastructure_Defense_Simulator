@@ -83,79 +83,57 @@ export type WaveReport = {
 // ---------------------------------------------------------------------------
 
 const INTENSITY_STEP = 0.25
-const WAVE_REWARD = 12
-const BLOCKED_ATTACK_BONUS = 2
+export const WAVE_REWARD = 12
+export const BLOCKED_ATTACK_BONUS = 2
 
 const waveSize = (wave: number) => (wave <= 1 ? 2 : wave === 2 ? 3 : 4)
-
-// Damage times intensity always rounds up
 const scaleDamage = (damage: number, intensity: number) => Math.ceil(damage * intensity)
-
-// Last wave the player survived; a run that ends during wave N completed N - 1
 export const lastCompletedWave = (state: GameState) => Math.max(0, state.wave - 1)
 
-// ---------------------------------------------------------------------------
-// Player actions: each returns a new state and throws EngineError when the move isn't allowed
-// ---------------------------------------------------------------------------
-
-// A move the rules don't allow; route handlers turn this into a 400
-export class EngineError extends Error {}
-
 function spend(state: GameState, cost: number) {
-    if (cost > state.points) throw new EngineError(`Not enough points (need ${cost}, have ${state.points})`)
+    if (cost > state.points) throw new Error(`Not enough points (need ${cost}, have ${state.points})`)
     state.points -= cost
 }
 
 function findDefense(state: GameState, node: NodeType, mitigationId: string) {
     const defense = state.defenses.find(d => d.node === node && d.mitigationId === mitigationId)
-    if (!defense) throw new EngineError("That defense isn't on this node")
+    if (!defense) throw new Error("That defense isn't on this node")
     return defense
 }
 
-export function placeDefense(current: GameState, node: NodeType, mitigationId: string): GameState {
-    const state = structuredClone(current)
+export function placeDefense(state: GameState, node: NodeType, mitigationId: string) {
     const onNode = state.defenses.filter(d => d.node === node)
-    if (!NODE_DEFENSES[node].includes(mitigationId)) throw new EngineError("That defense can't go on this node")
-    if (onNode.some(d => d.mitigationId === mitigationId)) throw new EngineError("That defense is already on this node")
-    if (onNode.length >= DEFENSE_SLOTS) throw new EngineError(`A node holds at most ${DEFENSE_SLOTS} defenses`)
+    if (!NODE_DEFENSES[node].includes(mitigationId)) throw new Error("That defense can't go on this node")
+    if (onNode.some(d => d.mitigationId === mitigationId)) throw new Error("That defense is already on this node")
+    if (onNode.length >= DEFENSE_SLOTS) throw new Error(`A node holds at most ${DEFENSE_SLOTS} defenses`)
     spend(state, defenseCost(mitigationId))
     state.defenses.push({ node, mitigationId, health: DEFENSE_MAX_HEALTH })
-    return state
 }
 
-// Frees the slot so a different defense can be placed; no refund
-export function removeDefense(current: GameState, node: NodeType, mitigationId: string): GameState {
-    const state = structuredClone(current)
+export function removeDefense(state: GameState, node: NodeType, mitigationId: string) {
     const defense = findDefense(state, node, mitigationId)
     state.defenses = state.defenses.filter(d => d !== defense)
-    return state
 }
 
-export function repairDefense(current: GameState, node: NodeType, mitigationId: string): GameState {
-    const state = structuredClone(current)
+export function repairDefense(state: GameState, node: NodeType, mitigationId: string) {
     const defense = findDefense(state, node, mitigationId)
-    if (defense.health >= DEFENSE_MAX_HEALTH) throw new EngineError("That defense is already at full health")
+    if (defense.health >= DEFENSE_MAX_HEALTH) throw new Error("That defense is already at full health")
     spend(state, REPAIR_COST)
     defense.health = DEFENSE_MAX_HEALTH
-    return state
 }
 
-export function restoreHealth(current: GameState): GameState {
-    const state = structuredClone(current)
-    if (state.netHealth >= state.maxNetHealth) throw new EngineError("Network health is already at maximum")
+export function restoreHealth(state: GameState) {
+    if (state.netHealth >= state.maxNetHealth) throw new Error("Network health is already at maximum")
     spend(state, RESTORE_HEALTH_COST)
     state.netHealth = Math.min(state.maxNetHealth, state.netHealth + RESTORE_HEALTH_AMOUNT)
-    return state
 }
 
-// A copy is a backup for that node's defenses and raises max health; the new capacity starts empty
-export function buyNode(current: GameState, node: NodeType): GameState {
-    const state = structuredClone(current)
+// A copy is a backup for that node's defenses
+export function buyNode(state: GameState, node: NodeType) {
     const info = NODE_CATALOG[node]
     spend(state, info.cost)
     state.nodes[node].owned += 1
     state.maxNetHealth += info.healthBonus
-    return state
 }
 
 // ---------------------------------------------------------------------------
@@ -163,7 +141,8 @@ export function buyNode(current: GameState, node: NodeType): GameState {
 // ---------------------------------------------------------------------------
 
 // Fills incomingAttacks for state.wave. When too few unused attacks remain, the pool resets and intensity rises.
-function drawWave(state: GameState, data: GameData) {
+// Also used to draw wave 1 when a new run starts.
+export function drawWave(state: GameState, data: GameData) {
     const size = waveSize(state.wave)
     const pool = Object.keys(data.attacks)
     let remaining = pool.filter(id => !state.completedAttacks.includes(id))
@@ -184,14 +163,6 @@ function drawWave(state: GameState, data: GameData) {
     state.incomingAttacks = drawn
 }
 
-// Copies the default state into a new run and draws its first wave
-export function startRun(defaultState: GameState, data: GameData): GameState {
-    const state = structuredClone(defaultState)
-    drawWave(state, data)
-    return state
-}
-
-// Applies one attack to state (mutating it) and reports what happened on each target node
 function resolveAttack(state: GameState, attack: Attack): AttackReport {
     const brokenNodes = new Set<NodeType>()
     const targets: TargetReport[] = attack.targets.map(target => {
@@ -214,9 +185,6 @@ function resolveAttack(state: GameState, attack: Attack): AttackReport {
         if (linked.length === 0) {
             report.damage = scaleDamage(target.baseDamage, state.intensity)
         } else {
-            // The best fit takes the hit; anything past its remaining health spills to the next linked defense.
-            // If a defense breaks and the node has a spare copy, the copy fails over instantly: every defense on
-            // the node returns to full and the rest of the hit lands on the restored defenses, best fit first.
             let incoming = scaleDamage(linked[0].defenseDamage, state.intensity)
             let i = 0
             while (incoming > 0 && i < linked.length) {
@@ -254,7 +222,6 @@ function resolveAttack(state: GameState, attack: Attack): AttackReport {
         return report
     })
 
-    // With no spare copy left, broken defenses are removed once the attack finishes
     for (const node of brokenNodes) {
         const report = targets.find(t => t.node === node)!
         report.removed = state.defenses
@@ -273,9 +240,8 @@ function resolveAttack(state: GameState, attack: Attack): AttackReport {
     }
 }
 
-// Runs every incoming attack in draw order, then pays the reward and draws the next wave (unless the network is down)
-export function resolveWave(current: GameState, data: GameData) {
-    const state = structuredClone(current)
+// Changes the state it's given and returns the report.
+export function resolveWave(state: GameState, data: GameData): WaveReport {
     const { wave, intensity } = state
 
     const attacks = state.incomingAttacks.map(id => resolveAttack(state, data.attacks[id]))
@@ -292,6 +258,5 @@ export function resolveWave(current: GameState, data: GameData) {
         drawWave(state, data)
     }
 
-    const report: WaveReport = { wave, intensity, attacks, damage, reward, gameOver }
-    return { state, report }
+    return { wave, intensity, attacks, damage, reward, gameOver }
 }

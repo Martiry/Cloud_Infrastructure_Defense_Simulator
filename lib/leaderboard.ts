@@ -15,7 +15,6 @@ export function formatTime(totalSeconds: number) {
     return `${minutes}:${seconds.toString().padStart(2, "0")}`
 }
 
-// Initials are letters only, max 3 characters
 export function sanitizeName(value: string) {
     return value.replace(/[^a-z]/gi, "").toUpperCase().slice(0, NAME_LENGTH)
 }

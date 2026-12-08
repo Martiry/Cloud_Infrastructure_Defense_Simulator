@@ -4,12 +4,10 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, 
 import { NODE_CATALOG } from "@/lib/catalog"
 import type { AttackReport, TargetReport, WaveReport } from "@/lib/engine"
 
-// green when nothing got through, orange otherwise
 const damageColor = (damage: number) => (damage === 0 ? "success.main" : "error.main")
 
 type WaveReportDialogProps = {
     open: boolean,
-    // last report, kept while closed so the content doesn't blank out mid-animation
     report: WaveReport | null,
     onClose: () => void
 }
@@ -71,7 +69,7 @@ function AttackCard({ attack }: { attack: AttackReport }) {
     )
 }
 
-// Shown after each wave: what every attack did to every target node
+// Shown after each wave
 export default function WaveReportDialog({ open, report, onClose }: WaveReportDialogProps) {
     const blocked = report?.damage === 0
     const removed = report?.attacks.flatMap(a => a.targets.flatMap(t =>

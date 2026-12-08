@@ -4,7 +4,6 @@ import { ReactNode } from "react"
 import { Box, Button, Typography, TypographyProps } from "@mui/material"
 import { DEFENSE_MAX_HEALTH } from "@/lib/catalog"
 
-// "Label: value" with the value highlighted
 export function LabelValue({ label, value, sx }: { label: string, value: ReactNode, sx?: TypographyProps["sx"] }) {
     return (
         <Typography sx={{ color: "text.secondary", ...sx }}>
@@ -13,7 +12,6 @@ export function LabelValue({ label, value, sx }: { label: string, value: ReactNo
     )
 }
 
-// "health/max", orange once damaged
 export function Health({ health }: { health: number }) {
     return (
         <Box component="span" sx={{ color: health < DEFENSE_MAX_HEALTH ? "error.main" : "text.secondary", whiteSpace: "nowrap" }}>

@@ -26,7 +26,7 @@ export default function LeaderBoard() {
     const [direction, setDirection] = useState<SortDirection>("desc")
 
     useEffect(() => {
-        api<LeaderboardEntry[]>("leaderboard", { method: "GET" })
+        api<LeaderboardEntry[]>("leaderboard", "GET")
             .then(setEntries)
             .catch(err => console.error("Failed to load leaderboard", err))
     }, [])
@@ -40,7 +40,6 @@ export default function LeaderBoard() {
         }
     }
 
-    // the server already returns at most LEADERBOARD_SIZE rows; sorting here only reorders them
     const sorted = [...entries].sort((a, b) => compareEntries(a, b, sortKey) * (direction === "asc" ? 1 : -1))
     const emptyRows = LEADERBOARD_SIZE - sorted.length
 

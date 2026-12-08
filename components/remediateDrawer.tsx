@@ -3,13 +3,12 @@
 import { Box, Button, Drawer, LinearProgress, Paper, Typography } from "@mui/material"
 import { DEFENSE_MAX_HEALTH, NODE_CATALOG, REPAIR_COST, RESTORE_HEALTH_AMOUNT, RESTORE_HEALTH_COST } from "@/lib/catalog"
 import type { Action } from "@/lib/api"
-import type { ClientRun } from "@/lib/server"
+import type { BrowserRun } from "@/lib/server"
 import { CloseButton, Health, LabelValue } from "./ui"
 
 type RemediateDrawerProps = {
     open: boolean,
-    run: ClientRun,
-    // a request is in flight (or the run ended); buttons are disabled
+    run: BrowserRun,
     busy: boolean,
     onAction: (action: Action) => void,
     onClose: () => void
