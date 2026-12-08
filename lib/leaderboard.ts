@@ -2,7 +2,7 @@ export const LEADERBOARD_SIZE = 10
 export const NAME_LENGTH = 3
 
 export type LeaderboardEntry = {
-    id: string,
+    id: number,
     name: string,
     wave: number,
     // total time played, in seconds

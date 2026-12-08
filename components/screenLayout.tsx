@@ -13,7 +13,7 @@ type ScreenLayoutProps = {
 }
 
 // Centered title above a bordered card
-export default function ScreenLayout({ title, showBack = true, width = 460, disablePadding = false, children }: ScreenLayoutProps) {
+export default function ScreenLayout({ title, showBack = true, width = 800, disablePadding = false, children }: ScreenLayoutProps) {
     return (
         <Box
             sx={{

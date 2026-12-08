@@ -1,21 +1,19 @@
 'use client'
 
 import { Box, Button, Drawer, LinearProgress, Paper, Typography } from "@mui/material"
-import { Defense, RESTORE_HEALTH_AMOUNT, RESTORE_HEALTH_COST } from "@/lib/defenses"
-import { NODE_CATALOG, NodeTypeInfo, OwnedCounts } from "@/lib/nodeCatalog"
+import { DEFENSE_MAX_HEALTH, NODE_CATALOG, REPAIR_COST, RESTORE_HEALTH_AMOUNT, RESTORE_HEALTH_COST } from "@/lib/catalog"
+import type { Action } from "@/lib/api"
+import type { ClientRun } from "@/lib/server"
+import { CloseButton, Health, LabelValue } from "./ui"
 
 type RemediateDrawerProps = {
     open: boolean,
-    onClose: () => void,
-    points: number,
-    netHealth: number,
-    maxNetHealth: number,
-    owned: OwnedCounts,
-    // defenses currently placed on the board
-    placedDefenses: Defense[]
+    run: ClientRun,
+    // a request is in flight (or the run ended); buttons are disabled
+    busy: boolean,
+    onAction: (action: Action) => void,
+    onClose: () => void
 }
-
-const smallButton = { minHeight: 0, height: 34, fontSize: 16 }
 
 function SectionHeading({ children }: { children: string }) {
     return (
@@ -25,37 +23,15 @@ function SectionHeading({ children }: { children: string }) {
     )
 }
 
-function BuyNodeCard({ info, owned }: { info: NodeTypeInfo, owned: number }) {
-    return (
-        <Paper
-            variant="outlined"
-            sx={{ p: 2.25, borderTop: `3px solid ${info.color}`, display: "flex", flexDirection: "column", gap: 1.25 }}>
-            <Box sx={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 1 }}>
-                <Typography sx={{ fontSize: 19 }}>{info.label}</Typography>
-                <Typography sx={{ fontSize: 15, color: "text.secondary" }}>
-                    Owned: <Box component="span" sx={{ color: "text.primary" }}>{owned}</Box>
-                </Typography>
-            </Box>
-            <Typography sx={{ color: "text.secondary", fontSize: 15, flex: 1 }}>{info.description}</Typography>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-                <Typography sx={{ color: "text.secondary", fontSize: 15 }}>{info.cost} pts</Typography>
-                <Box sx={{ flex: 1, bgcolor: "#252c37", borderRadius: 0.5, px: 1, py: 0.25, fontSize: 15, whiteSpace: "nowrap" }}>
-                    {info.healthBonus > 0 ? `+${info.healthBonus} Max Health` : "No health bonus"}
-                </Box>
-                <Button variant="contained" sx={{ ...smallButton, width: 76 }}>Buy</Button>
-            </Box>
-        </Paper>
-    )
-}
+export default function RemediateDrawer({ open, run, busy, onAction, onClose }: RemediateDrawerProps) {
+    const { points, netHealth, maxNetHealth } = run
 
-export default function RemediateDrawer({ open, onClose, points, netHealth, maxNetHealth, owned, placedDefenses }: RemediateDrawerProps) {
     return (
         <Drawer
             anchor="right"
             open={open}
             onClose={onClose}
             slotProps={{
-                backdrop: { sx: { backdropFilter: "blur(4px)", backgroundColor: "rgba(10, 12, 16, 0.5)" } },
                 paper: {
                     sx: {
                         width: "min(1080px, 100vw)",
@@ -69,54 +45,70 @@ export default function RemediateDrawer({ open, onClose, points, netHealth, maxN
                     },
                 },
             }}>
-            {/* Header */}
             <Box sx={{ display: "flex", alignItems: "center", gap: 5 }}>
-                <Typography variant="h4" component="h2" sx={{ flex: 1, fontWeight: 400 }}>
-                    Remediate
-                </Typography>
-                <Typography sx={{ fontSize: 20, color: "text.secondary" }}>
-                    Points: <Box component="span" sx={{ color: "text.primary" }}>{points}</Box>
-                </Typography>
-                <Button variant="outlined" onClick={onClose} aria-label="Close" sx={{ minWidth: 0, width: 48, height: 48, minHeight: 0, fontSize: 22 }}>
-                    X
-                </Button>
+                <Typography variant="h4" component="h2" sx={{ flex: 1, fontWeight: 400 }}>Remediate</Typography>
+                <LabelValue label="Points" value={points} sx={{ fontSize: 20 }} />
+                <CloseButton onClick={onClose} />
             </Box>
 
-            {/* Buy Nodes: copies act as backup lives for a node's defenses (see redundancy rules in nodeCatalog) */}
+            {/* Node copies: instant-failover backups for a node's defenses */}
             <Box>
                 <SectionHeading>Buy Nodes</SectionHeading>
                 <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "1fr 1fr 1fr" }, gap: 2.5 }}>
                     {Object.values(NODE_CATALOG).map(info => (
-                        <BuyNodeCard key={info.type} info={info} owned={owned[info.type]} />
+                        <Paper
+                            key={info.type}
+                            variant="outlined"
+                            sx={{ p: 2.25, borderTop: `3px solid ${info.color}`, display: "flex", flexDirection: "column", gap: 1.25, fontSize: 15 }}>
+                            <Box sx={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 1 }}>
+                                <Typography sx={{ fontSize: 19 }}>{info.label}</Typography>
+                                <LabelValue label="Owned" value={run.nodes[info.type].owned} sx={{ fontSize: "inherit" }} />
+                            </Box>
+                            <Typography sx={{ color: "text.secondary", fontSize: "inherit", flex: 1 }}>{info.description}</Typography>
+                            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                                <Typography sx={{ color: "text.secondary", fontSize: "inherit" }}>{info.cost} pts</Typography>
+                                <Box sx={{ flex: 1, bgcolor: "#252c37", borderRadius: 0.5, px: 1, py: 0.25, whiteSpace: "nowrap" }}>
+                                    {info.healthBonus > 0 ? `+${info.healthBonus} Max Health` : "No health bonus"}
+                                </Box>
+                                <Button
+                                    size="small"
+                                    variant="contained"
+                                    disabled={busy || info.cost > points}
+                                    onClick={() => onAction({ type: "buyNode", node: info.type })}
+                                    sx={{ width: 76 }}>
+                                    Buy
+                                </Button>
+                            </Box>
+                        </Paper>
                     ))}
                 </Box>
             </Box>
 
-            {/* Repair Defenses */}
             <Box>
                 <SectionHeading>Repair Defenses</SectionHeading>
-                {placedDefenses.length === 0 && (
-                    <Typography sx={{ color: "text.secondary" }}>No defenses placed yet.</Typography>
-                )}
-                {placedDefenses.map(defense => (
+                {run.defenses.length === 0 && <Typography sx={{ color: "text.secondary" }}>No defenses placed yet.</Typography>}
+                {run.defenses.map(defense => (
                     <Box
-                        key={defense.id}
-                        sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 4,
-                            py: 0.5,
-                            borderBottom: 1,
-                            borderColor: "divider",
-                        }}>
-                        <Typography sx={{ flex: 1, fontSize: 18 }}>{defense.name}</Typography>
-                        <Typography sx={{ color: "text.secondary" }}>{defense.repairCost} pts</Typography>
-                        <Button variant="outlined" sx={{ ...smallButton, width: 144 }}>Repair</Button>
+                        key={`${defense.node}-${defense.mitigationId}`}
+                        sx={{ display: "flex", alignItems: "center", gap: 4, py: 0.5, borderBottom: 1, borderColor: "divider" }}>
+                        <Typography sx={{ flex: 1, fontSize: 18 }}>
+                            {defense.name}
+                            <Box component="span" sx={{ color: "text.secondary", fontSize: 15, ml: 1.5 }}>{NODE_CATALOG[defense.node].label}</Box>
+                        </Typography>
+                        <Health health={defense.health} />
+                        <Typography sx={{ color: "text.secondary" }}>{REPAIR_COST} pts</Typography>
+                        <Button
+                            size="small"
+                            variant="outlined"
+                            disabled={busy || defense.health >= DEFENSE_MAX_HEALTH || REPAIR_COST > points}
+                            onClick={() => onAction({ type: "repairDefense", node: defense.node, mitigationId: defense.mitigationId })}
+                            sx={{ width: 144 }}>
+                            Repair
+                        </Button>
                     </Box>
                 ))}
             </Box>
 
-            {/* Restore Network Health */}
             <Paper variant="outlined" sx={{ p: 3, display: "flex", alignItems: "center", gap: 3 }}>
                 <Box sx={{ flex: 1 }}>
                     <Typography sx={{ fontSize: 20, mb: 2 }}>Restore Network Health</Typography>
@@ -130,13 +122,17 @@ export default function RemediateDrawer({ open, onClose, points, netHealth, maxN
                                 height: 12,
                                 borderRadius: 6,
                                 bgcolor: "#252c37",
-                                "& .MuiLinearProgress-bar": { bgcolor: "#6fa86a", borderRadius: 6 },
+                                "& .MuiLinearProgress-bar": { bgcolor: "success.main", borderRadius: 6 },
                             }}
                         />
                         <Typography sx={{ fontSize: 18 }}>{netHealth}/{maxNetHealth}</Typography>
                     </Box>
                 </Box>
-                <Button variant="outlined" sx={{ width: 272, minHeight: 52, fontSize: 18 }}>
+                <Button
+                    variant="outlined"
+                    disabled={busy || netHealth >= maxNetHealth || RESTORE_HEALTH_COST > points}
+                    onClick={() => onAction({ type: "restoreHealth" })}
+                    sx={{ width: 272, minHeight: 52, fontSize: 18 }}>
                     +{RESTORE_HEALTH_AMOUNT} Health – {RESTORE_HEALTH_COST} pts
                 </Button>
             </Paper>

@@ -18,6 +18,14 @@ const inter = Inter({
 });
 
 
+// blurs the board behind dialogs and drawers
+const blurredBackdrop = {
+    '& .MuiBackdrop-root:not(.MuiBackdrop-invisible)': {
+        backdropFilter: 'blur(4px)',
+        backgroundColor: 'rgba(10, 12, 16, 0.5)',
+    },
+}
+
 // create a context variable
 const ThemeContext = createContext<ThemeContextProps | undefined>(undefined)
 
@@ -51,6 +59,13 @@ export function ThemeContextProvider(props: { children: ReactNode }) {
                 dark: '#ba000d',
                 contrastText: '#000',
             },
+            // error = damage / incoming attacks, success = blocked
+            error: {
+                main: '#d9775a',
+            },
+            success: {
+                main: '#6fa86a',
+            },
             background: darkMode
                 ? { default: '#13161c', paper: '#1b212a' }
                 : { default: '#f3f5f7', paper: '#ffffff' },
@@ -68,6 +83,11 @@ export function ThemeContextProvider(props: { children: ReactNode }) {
                     root: {
                         minHeight: 64,
                     },
+                    sizeSmall: {
+                        minHeight: 0,
+                        height: 36,
+                        fontSize: 16,
+                    },
                     outlined: {
                         borderColor: darkMode ? '#8b939e' : '#9aa3ad',
                         color: darkMode ? '#e6e8eb' : '#1b212a',
@@ -83,6 +103,16 @@ export function ThemeContextProvider(props: { children: ReactNode }) {
                     root: {
                         backgroundImage: 'none',
                     },
+                },
+            },
+            MuiDialog: {
+                styleOverrides: {
+                    root: blurredBackdrop,
+                },
+            },
+            MuiDrawer: {
+                styleOverrides: {
+                    root: blurredBackdrop,
                 },
             },
         },

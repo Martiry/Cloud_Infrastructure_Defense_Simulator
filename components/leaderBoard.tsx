@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { Table, TableBody, TableCell, TableHead, TableRow, TableSortLabel } from "@mui/material"
 import ScreenLayout from "./screenLayout"
 import { formatTime, LEADERBOARD_SIZE, LeaderboardEntry } from "@/lib/leaderboard"
+import { api } from "@/lib/api"
 
 type SortKey = "name" | "wave" | "timeSeconds"
 type SortDirection = "asc" | "desc"
@@ -13,8 +14,6 @@ const COLUMNS: { key: SortKey, label: string, width?: string }[] = [
     { key: "wave", label: "Wave", width: "19%" },
     { key: "timeSeconds", label: "Time", width: "24%" },
 ]
-
-const ROW_HEIGHT = 10
 
 function compareEntries(a: LeaderboardEntry, b: LeaderboardEntry, key: SortKey) {
     if (key === "name") return a.name.localeCompare(b.name)
@@ -27,8 +26,7 @@ export default function LeaderBoard() {
     const [direction, setDirection] = useState<SortDirection>("desc")
 
     useEffect(() => {
-        fetch("/api/leaderboard")
-            .then(res => res.ok ? res.json() : Promise.reject(res.status))
+        api<LeaderboardEntry[]>("leaderboard", { method: "GET" })
             .then(setEntries)
             .catch(err => console.error("Failed to load leaderboard", err))
     }, [])
@@ -42,9 +40,8 @@ export default function LeaderBoard() {
         }
     }
 
-    const sorted = [...entries]
-        .sort((a, b) => compareEntries(a, b, sortKey) * (direction === "asc" ? 1 : -1))
-        .slice(0, LEADERBOARD_SIZE)
+    // the server already returns at most LEADERBOARD_SIZE rows; sorting here only reorders them
+    const sorted = [...entries].sort((a, b) => compareEntries(a, b, sortKey) * (direction === "asc" ? 1 : -1))
     const emptyRows = LEADERBOARD_SIZE - sorted.length
 
     return (
@@ -53,7 +50,7 @@ export default function LeaderBoard() {
                 sx={{
                     tableLayout: "fixed",
                     "& .MuiTableCell-root": { borderColor: "divider", fontSize: 18, px: 3.5 },
-                    "& .MuiTableBody-root .MuiTableRow-root": { height: ROW_HEIGHT },
+                    "& .MuiTableBody-root .MuiTableRow-root": { height: 10 },
                     "& .MuiTableBody-root .MuiTableRow-root:last-of-type .MuiTableCell-root": { borderBottom: 0 },
                 }}>
                 <TableHead>

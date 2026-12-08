@@ -1,20 +1,26 @@
 'use client'
 
 import { Box, Button, Dialog, Paper, Typography } from "@mui/material"
-import { defensesForNode } from "@/lib/defenses"
-import { NODE_CATALOG, NodeType } from "@/lib/nodeCatalog"
+import { DEFENSE_SLOTS, NODE_CATALOG, NodeType, defensesForNode } from "@/lib/catalog"
+import type { Action } from "@/lib/api"
+import type { ClientRun } from "@/lib/server"
+import { CloseButton, Health, LabelValue } from "./ui"
 
 type DefenseDialogProps = {
     open: boolean,
     // last selected node type, kept while closed so the content doesn't blank out mid-animation
-    nodeType: NodeType,
-    points: number,
+    node: NodeType,
+    run: ClientRun,
+    // MITRE description per mitigation ID (empty until loaded)
+    descriptions: Record<string, string>,
+    busy: boolean,
+    onAction: (action: Action) => void,
     onClose: () => void
 }
 
-export default function DefenseDialog({ open, nodeType, points, onClose }: DefenseDialogProps) {
-    const info = NODE_CATALOG[nodeType]
-    const defenses = defensesForNode(nodeType)
+export default function DefenseDialog({ open, node, run, descriptions, busy, onAction, onClose }: DefenseDialogProps) {
+    const info = NODE_CATALOG[node]
+    const placed = run.defenses.filter(d => d.node === node)
 
     return (
         <Dialog
@@ -22,39 +28,50 @@ export default function DefenseDialog({ open, nodeType, points, onClose }: Defen
             onClose={onClose}
             maxWidth="sm"
             fullWidth
-            slotProps={{
-                backdrop: { sx: { backdropFilter: "blur(4px)", backgroundColor: "rgba(10, 12, 16, 0.5)" } },
-                paper: {
-                    variant: "outlined",
-                    sx: { p: 4, gap: 3, borderTop: `3px solid ${info.color}` },
-                },
-            }}>
-            {/* Header */}
+            slotProps={{ paper: { variant: "outlined", sx: { p: 4, gap: 3, borderTop: `3px solid ${info.color}` } } }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 3 }}>
-                <Typography variant="h5" component="h2" sx={{ flex: 1 }}>
-                    {info.label} Defenses
-                </Typography>
-                <Typography sx={{ fontSize: 18, color: "text.secondary" }}>
-                    Points: <Box component="span" sx={{ color: "text.primary" }}>{points}</Box>
-                </Typography>
-                <Button variant="outlined" onClick={onClose} aria-label="Close" sx={{ minWidth: 0, width: 44, height: 44, minHeight: 0, fontSize: 20 }}>
-                    X
-                </Button>
+                <Typography variant="h5" component="h2" sx={{ flex: 1 }}>{info.label} Defenses</Typography>
+                <LabelValue label="Points" value={run.points} sx={{ fontSize: 18 }} />
+                <CloseButton onClick={onClose} />
             </Box>
 
+            <Typography sx={{ color: "text.secondary", fontSize: 15, mt: -1.5 }}>
+                Slots used: {placed.length}/{DEFENSE_SLOTS}
+            </Typography>
+
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                {defenses.map(defense => (
-                    <Paper key={defense.id} variant="outlined" sx={{ p: 2.25, display: "flex", alignItems: "center", gap: 2.5 }}>
-                        <Box sx={{ flex: 1 }}>
-                            <Typography sx={{ fontSize: 18 }}>{defense.name}</Typography>
-                            <Typography sx={{ color: "text.secondary", fontSize: 15 }}>{defense.description}</Typography>
-                        </Box>
-                        <Typography sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>{defense.cost} pts</Typography>
-                        <Button variant="contained" sx={{ minHeight: 0, height: 36, width: 88, fontSize: 16 }}>
-                            Add
-                        </Button>
-                    </Paper>
-                ))}
+                {defensesForNode(node).map(defense => {
+                    const current = placed.find(d => d.mitigationId === defense.id)
+                    return (
+                        <Paper key={defense.id} variant="outlined" sx={{ p: 2.25, display: "flex", alignItems: "center", gap: 2.5 }}>
+                            <Box sx={{ flex: 1 }}>
+                                <Typography sx={{ fontSize: 18 }}>{defense.name}</Typography>
+                                <Typography
+                                    sx={{
+                                        color: "text.secondary",
+                                        fontSize: 15,
+                                        display: "-webkit-box",
+                                        WebkitLineClamp: 3,
+                                        WebkitBoxOrient: "vertical",
+                                        overflow: "hidden",
+                                    }}>
+                                    {descriptions[defense.id]}
+                                </Typography>
+                            </Box>
+                            {current ? <Health health={current.health} /> : (
+                                <Typography sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>{defense.cost} pts</Typography>
+                            )}
+                            <Button
+                                size="small"
+                                variant={current ? "outlined" : "contained"}
+                                disabled={busy || (!current && (placed.length >= DEFENSE_SLOTS || defense.cost > run.points))}
+                                onClick={() => onAction({ type: current ? "removeDefense" : "placeDefense", node, mitigationId: defense.id })}
+                                sx={{ width: 88 }}>
+                                {current ? "Remove" : "Add"}
+                            </Button>
+                        </Paper>
+                    )
+                })}
             </Box>
         </Dialog>
     )
