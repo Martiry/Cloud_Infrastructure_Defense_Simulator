@@ -209,8 +209,7 @@ export default function GamePage({ tutorial = false }: { tutorial?: boolean }) {
                     }}>
                     Remediate
                 </Button>
-
-                {/* spans the full board width, so it ignores the mouse to keep the Remediate and Run buttons clickable */}
+                
                 <Typography sx={{ position: "absolute", left: 0, right: 0, top: 772, textAlign: "center", fontSize: 28, color: "text.secondary", pointerEvents: "none" }}>
                     {tutorial ? "Tutorial" : `Wave ${run.wave}`}
                 </Typography>

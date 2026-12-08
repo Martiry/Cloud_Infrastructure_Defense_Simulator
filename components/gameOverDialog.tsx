@@ -13,7 +13,7 @@ type GameOverDialogProps = {
     onLeave: (path: string) => void
 }
 
-// Shown when network health hits zero: records 3-letter initials for the leaderboard
+// Shown when network health hits zero
 export default function GameOverDialog({ open, wave, timeSeconds, onLeave }: GameOverDialogProps) {
     const [name, setName] = useState("")
     const [submitting, setSubmitting] = useState(false)
